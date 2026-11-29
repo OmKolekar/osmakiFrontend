@@ -143,6 +143,20 @@ export function CartProvider({ children }) {
     }
   };
 
+  const refreshCart = async () => {
+    if (user) {
+      try {
+        const items = await cartService.getCart(user.id);
+        setCartItems(items);
+        localStorage.setItem(`osmaki_user_cart_${user.id}`, JSON.stringify(items));
+        return items;
+      } catch (err) {
+        console.error("Failed to refresh backend cart:", err);
+      }
+    }
+    return cartItems;
+  };
+
   const clearCart = async () => {
     if (user) {
       try {
@@ -168,6 +182,7 @@ export function CartProvider({ children }) {
         addToCart,
         updateQuantity,
         removeFromCart,
+        refreshCart,
         clearCart,
         cartCount,
         cartTotal,

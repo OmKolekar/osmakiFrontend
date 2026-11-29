@@ -44,6 +44,10 @@ export default function ProductCard({ product }) {
     ? [...new Set(product.variants.map((v) => v.color).filter(Boolean))]
     : [];
 
+  const isOutOfStock = product.variants && Array.isArray(product.variants) && product.variants.length > 0
+    ? product.variants.every((v) => v.stock !== undefined && v.stock <= 0)
+    : (product.stock !== undefined && product.stock <= 0);
+
   // Wishlist state persisted to localStorage
   const [isWishlisted, setIsWishlisted] = useState(() => {
     try {
@@ -107,7 +111,7 @@ export default function ProductCard({ product }) {
     e.preventDefault();
     e.stopPropagation();
 
-    if (addingState === "loading" || addingState === "added") return;
+    if (isOutOfStock || addingState === "loading" || addingState === "added") return;
 
     if (availableSizes.length > 0) {
       setShowSizeSelector(!showSizeSelector);
@@ -183,7 +187,7 @@ export default function ProductCard({ product }) {
 
   return (
     <article
-      className="product-card"
+      className={`product-card ${isOutOfStock ? "out-of-stock" : ""}`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => {
         setIsHovered(false);
@@ -217,9 +221,12 @@ export default function ProductCard({ product }) {
           )}
         </Link>
 
-        {/* Top Left Badge: DROP 001 */}
+        {/* Top Left Badge: DROP 001 / OUT OF STOCK */}
         <div className="product-badge-group">
           <span className="product-badge drop-badge">DROP 001</span>
+          {isOutOfStock && (
+            <span className="product-badge out-of-stock-badge">OUT OF STOCK</span>
+          )}
         </div>
 
         {/* Top Right: Compact Discount Badge + Wishlist Heart Button */}
@@ -250,7 +257,16 @@ export default function ProductCard({ product }) {
 
         {/* Shopping Interaction: Quick Add & Compact Size Drawer */}
         <div className="quick-add-container" ref={sizeSelectorRef}>
-          {showSizeSelector ? (
+          {isOutOfStock ? (
+            <button
+              type="button"
+              className="quick-add-btn out-of-stock-btn"
+              disabled
+              aria-label="Out of stock"
+            >
+              <span>OUT OF STOCK</span>
+            </button>
+          ) : showSizeSelector ? (
             <div className="size-selector-drawer" onClick={(e) => e.stopPropagation()}>
               <div className="size-selector-header">
                 <span className="size-selector-title">SELECT SIZE</span>

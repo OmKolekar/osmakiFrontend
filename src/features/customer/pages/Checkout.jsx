@@ -12,7 +12,7 @@ import "../styles/checkout.css";
 
 export default function Checkout() {
   const { user } = useAuth();
-  const { cartItems, cartTotal, clearCart, removeFromCart, updateQuantity } = useCart();
+  const { cartItems, cartTotal, refreshCart, removeFromCart, updateQuantity } = useCart();
   const navigate = useNavigate();
 
   // Redirect if not logged in
@@ -54,6 +54,9 @@ export default function Checkout() {
 
   // Pricing Summary State (Flat ₹50 Delivery Fee, Tax Included in Product Price)
   const [summary, setSummary] = useState({
+    items: [],
+    outOfStockItems: [],
+    hasOutOfStock: false,
     subtotal: cartTotal,
     shippingCharge: cartTotal > 0 ? 50 : 0,
     discount: 0,
@@ -83,6 +86,9 @@ export default function Checkout() {
       calculateSummary();
     } else if (cartItems.length === 0) {
       setSummary({
+        items: [],
+        outOfStockItems: [],
+        hasOutOfStock: false,
         subtotal: 0,
         shippingCharge: 0,
         discount: 0,
@@ -269,7 +275,7 @@ export default function Checkout() {
               });
 
               if (verification.success) {
-                clearCart();
+                await refreshCart();
                 navigate(`/order/${orderId}`, { state: { animate: true } });
               }
             } catch (err) {
@@ -327,7 +333,7 @@ export default function Checkout() {
 
       const verification = await paymentApi.verifyPayment(mockPayload);
       if (verification.success) {
-        clearCart();
+        await refreshCart();
         navigate(`/order/${appOrderId}`, { state: { justPlaced: true } });
       }
     } catch (err) {
@@ -382,6 +388,16 @@ export default function Checkout() {
                     Modify Cart Quantity →
                   </Link>
                 )}
+              </div>
+            )}
+
+            {summary.outOfStockItems?.length > 0 && (
+              <div className="checkout-oos-banner" role="status">
+                <span>
+                  {summary.outOfStockItems.length === 1
+                    ? "1 item in your cart is currently out of stock and has been excluded from your order total."
+                    : `${summary.outOfStockItems.length} items in your cart are currently out of stock and have been excluded from your order total.`}
+                </span>
               </div>
             )}
 
@@ -557,15 +573,37 @@ export default function Checkout() {
                 </div>
               ) : (
                 <div className="checkout-items-preview">
-                  {cartItems.map((item) => (
-                    <div key={item.id} className="checkout-preview-item">
+                  {cartItems.map((item) => {
+                    const oosInfo = (summary.outOfStockItems || []).find(
+                      (oos) => oos.variantId === item.id
+                    );
+                    const isOutOfStock = Boolean(oosInfo);
+
+                    return (
+                    <div key={item.id} className={`checkout-preview-item ${isOutOfStock ? "out-of-stock" : ""}`}>
                       <img src={item.image} alt={item.name} className="preview-item-img" />
                       <div className="preview-item-info">
-                        <h4 className="preview-item-name">{item.name}</h4>
+                        <div className="preview-item-title-row">
+                          <h4 className="preview-item-name">{item.name}</h4>
+                          {isOutOfStock && (
+                            <span className="preview-item-oos-badge">
+                              {oosInfo.availableStock > 0
+                                ? `Only ${oosInfo.availableStock} left`
+                                : "Out of Stock"}
+                            </span>
+                          )}
+                        </div>
                         <p className="preview-item-variant">
                           {item.selectedSize && <span>Size: <strong>{item.selectedSize}</strong></span>}
                           {item.selectedColor && <span>Color: <strong>{item.selectedColor}</strong></span>}
                         </p>
+                        {isOutOfStock && (
+                          <p className="preview-item-oos-msg">
+                            {oosInfo.availableStock > 0
+                              ? `Only ${oosInfo.availableStock} available — reduce quantity or remove to include in this order.`
+                              : "Currently out of stock — excluded from order total."}
+                          </p>
+                        )}
                         
                         <div className="preview-item-controls">
                           {/* Minus/Plus Quantity Stepper */}
@@ -584,7 +622,8 @@ export default function Checkout() {
                               type="button"
                               className="checkout-qty-btn"
                               onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
-                              title="Increase quantity"
+                              disabled={isOutOfStock}
+                              title={isOutOfStock ? "Item is out of stock" : "Increase quantity"}
                               aria-label="Increase quantity"
                             >
                               +
@@ -604,13 +643,20 @@ export default function Checkout() {
                       </div>
 
                       <div className="preview-item-pricing">
-                        <span className="preview-item-price">₹{item.price * item.quantity}</span>
-                        {item.quantity > 1 && (
-                          <span className="preview-item-unit-price">₹{item.price} each</span>
+                        <span className={`preview-item-price ${isOutOfStock ? "excluded" : ""}`}>
+                          ₹{item.price * item.quantity}
+                        </span>
+                        {isOutOfStock ? (
+                          <span className="preview-item-excluded-label">Excluded</span>
+                        ) : (
+                          item.quantity > 1 && (
+                            <span className="preview-item-unit-price">₹{item.price} each</span>
+                          )
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -672,7 +718,7 @@ export default function Checkout() {
                     <span>Delivery Charges</span>
                     <span style={{ fontSize: "11px", color: "#71717a", fontWeight: "400" }}>4 - 6 business days</span>
                   </div>
-                  <span>₹{summary.shippingCharge || 50}</span>
+                  <span>₹{summary.shippingCharge ?? 0}</span>
                 </div>
                 {summary.tax > 0 && (
                   <div className="summary-line">
@@ -689,10 +735,16 @@ export default function Checkout() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={loadingOrder || loadingSummary || showAddressForm || cartItems.length === 0}
+                disabled={loadingOrder || loadingSummary || showAddressForm || (summary.items?.length ?? 0) === 0}
                 className="place-order-cta"
               >
-                {loadingOrder ? "Processing..." : cartItems.length === 0 ? "Cart is Empty" : `Place Order (₹${summary.finalAmount})`}
+                {loadingOrder
+                  ? "Processing..."
+                  : cartItems.length === 0
+                  ? "Cart is Empty"
+                  : (summary.items?.length ?? 0) === 0 && !loadingSummary
+                  ? "No In-Stock Items"
+                  : `Place Order (₹${summary.finalAmount})`}
               </button>
               
               <Link to="/cart" className="back-to-cart-link">

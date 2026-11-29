@@ -421,6 +421,78 @@
   border-bottom: none;
 }
 
+.checkout-oos-banner {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-family: "Inter", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 20px;
+}
+
+.checkout-preview-item.out-of-stock {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.checkout-preview-item.out-of-stock:last-child {
+  padding: 14px;
+  border-bottom: 1px solid #fecaca;
+}
+
+.checkout-preview-item.out-of-stock .preview-item-img {
+  opacity: 0.55;
+  filter: grayscale(40%);
+}
+
+.preview-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.preview-item-oos-badge {
+  display: inline-block;
+  background-color: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  font-family: "Inter", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.preview-item-oos-msg {
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #dc2626;
+  margin: 4px 0 8px 0;
+}
+
+.preview-item-price.excluded {
+  text-decoration: line-through;
+  color: #9ca3af;
+}
+
+.preview-item-excluded-label {
+  display: block;
+  font-family: "Inter", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+  margin-top: 2px;
+}
+
 .preview-item-img {
   width: 60px;
   height: 70px;

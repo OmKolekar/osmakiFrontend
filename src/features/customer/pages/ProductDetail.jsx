@@ -184,13 +184,22 @@ export default function ProductDetail() {
   const brandName = product.brand || "OSMAKI";
   const categoryName = product.category?.name || "";
 
+  const activeVariant = product.variants?.find(
+    (v) =>
+      (!selectedColor || v.color?.toLowerCase() === selectedColor.toLowerCase()) &&
+      (!selectedSize || v.size === selectedSize)
+  ) || product.variants?.[0] || null;
+
+  const isSelectedOutOfStock = activeVariant
+    ? activeVariant.stock !== undefined && activeVariant.stock <= 0
+    : (product.stock !== undefined && product.stock <= 0);
+
   // Add to Bag handler
   const handleAddToCart = () => {
-    const activeVariant = product.variants?.find(
-      (v) =>
-        (!selectedColor || v.color?.toLowerCase() === selectedColor.toLowerCase()) &&
-        (!selectedSize || v.size === selectedSize)
-    ) || product.variants?.[0] || null;
+    if (isSelectedOutOfStock) {
+      showToast("This item is currently out of stock");
+      return false;
+    }
 
     const cartProduct = {
       ...product,
@@ -205,12 +214,14 @@ export default function ProductDetail() {
 
     addToCart(cartProduct, quantity);
     showToast(`Added ${quantity} × ${product.name} ${selectedSize ? `(${selectedSize})` : ""} to Bag ✓`);
+    return true;
   };
 
   // Buy Now handler: adds to bag and directs straight to checkout
   const handleBuyNow = () => {
-    handleAddToCart();
-    navigate("/checkout");
+    if (handleAddToCart()) {
+      navigate("/checkout");
+    }
   };
 
   return (
@@ -449,14 +460,18 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   onClick={handleBuyNow}
+                  disabled={isSelectedOutOfStock}
                   className="spec-buy-now-btn"
-                  title="Buy Now"
+                  title={isSelectedOutOfStock ? "Out of Stock" : "Buy Now"}
+                  style={isSelectedOutOfStock ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                   </svg>
                   <span>
-                    BUY NOW — ₹{((discountPrice > 0 ? discountPrice : basePrice) * quantity).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    {isSelectedOutOfStock
+                      ? "OUT OF STOCK"
+                      : `BUY NOW — ₹${((discountPrice > 0 ? discountPrice : basePrice) * quantity).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`}
                   </span>
                 </button>
 
@@ -464,15 +479,17 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   onClick={handleAddToCart}
+                  disabled={isSelectedOutOfStock}
                   className="spec-add-to-bag-btn"
-                  title="Add to Cart"
+                  title={isSelectedOutOfStock ? "Out of Stock" : "Add to Cart"}
+                  style={isSelectedOutOfStock ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <path d="M16 10a4 4 0 0 1-8 0"></path>
                   </svg>
-                  <span>ADD TO CART</span>
+                  <span>{isSelectedOutOfStock ? "OUT OF STOCK" : "ADD TO CART"}</span>
                 </button>
 
                 {/* 3. Wishlist Toggle */}
