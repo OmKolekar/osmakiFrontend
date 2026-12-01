@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useCart } from "../../context/CartContext";
+import { optimizeImageUrl } from "../../../../utils/imageUrl";
 import "../../styles/productCard.css";
 
 export default function ProductCard({ product }) {
@@ -29,11 +30,13 @@ export default function ProductCard({ product }) {
     })}`;
   };
 
-  // Primary & Secondary Image resolution
+  // Primary & Secondary Image resolution (optimized for card width)
   const variantImages = product.variants?.flatMap((v) => v.images?.map((img) => img.imageUrl) || []).filter(Boolean) || [];
   const allImages = [...new Set([product.image, ...variantImages].filter(Boolean))];
-  const primaryImage = product.image || allImages[0] || "";
-  const secondaryImage = allImages.length > 1 && allImages[1] !== primaryImage ? allImages[1] : null;
+  const rawPrimary = product.image || allImages[0] || "";
+  const rawSecondary = allImages.length > 1 && allImages[1] !== rawPrimary ? allImages[1] : null;
+  const primaryImage = optimizeImageUrl(rawPrimary, 500);
+  const secondaryImage = rawSecondary ? optimizeImageUrl(rawSecondary, 500) : null;
 
   // Real sizes and colors from actual product variants
   const availableSizes = product.variants && Array.isArray(product.variants)

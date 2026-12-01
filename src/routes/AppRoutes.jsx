@@ -1,15 +1,58 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { Home, Men, Women, Trending, ProductDetail, Cart, Checkout, OrderDetails, UserOrders, AboutUs, ContactUs, PrivacyPolicy, TermsConditions, RefundPolicy, ShippingPolicy } from "../features/customer";
-import { Login } from "../features/auth";
-import { AdminLayout, Dashboard, InventoryManager, AddProduct, EditProduct, InventoryLogs, SectionManager, OrderManager } from "../features/admin";
+import Home from "../features/customer/pages/Home";
 import AdminRoute from "./AdminRoute";
 import ScrollToTop from "./ScrollToTop";
+
+const Men = lazy(() => import("../features/customer/pages/Men"));
+const Women = lazy(() => import("../features/customer/pages/Women"));
+const Trending = lazy(() => import("../features/customer/pages/Trending"));
+const ProductDetail = lazy(() => import("../features/customer/pages/ProductDetail"));
+const Cart = lazy(() => import("../features/customer/pages/Cart"));
+const Checkout = lazy(() => import("../features/customer/pages/Checkout"));
+const OrderDetails = lazy(() => import("../features/customer/pages/OrderDetails"));
+const UserOrders = lazy(() => import("../features/customer/pages/UserOrders"));
+const AboutUs = lazy(() => import("../features/customer/pages/AboutUs"));
+const ContactUs = lazy(() => import("../features/customer/pages/ContactUs"));
+const PrivacyPolicy = lazy(() => import("../features/customer/pages/PrivacyPolicy"));
+const TermsConditions = lazy(() => import("../features/customer/pages/TermsConditions"));
+const RefundPolicy = lazy(() => import("../features/customer/pages/RefundPolicy"));
+const ShippingPolicy = lazy(() => import("../features/customer/pages/ShippingPolicy"));
+const Login = lazy(() => import("../features/auth/pages/Login"));
+
+const AdminLayout = lazy(() => import("../features/admin/components/AdminLayout"));
+const Dashboard = lazy(() => import("../features/admin/pages/Dashboard"));
+const InventoryManager = lazy(() => import("../features/admin/pages/InventoryManager"));
+const AddProduct = lazy(() => import("../features/admin/pages/AddProduct"));
+const EditProduct = lazy(() => import("../features/admin/pages/EditProduct"));
+const InventoryLogs = lazy(() => import("../features/admin/pages/InventoryLogs"));
+const SectionManager = lazy(() => import("../features/admin/pages/SectionManager"));
+const OrderManager = lazy(() => import("../features/admin/pages/OrderManager"));
+
+function RouteFallback() {
+  return (
+    <div style={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div
+        style={{
+          width: "28px",
+          height: "28px",
+          border: "2.5px solid #e5e5e5",
+          borderTopColor: "#111111",
+          borderRadius: "50%",
+          animation: "spin 0.7s linear infinite",
+        }}
+        aria-label="Loading page"
+      />
+    </div>
+  );
+}
 
 export default function AppRoutes() {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      <Routes>
+      <Suspense fallback={<RouteFallback />}>
+        <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/men" element={<Men />} />
         <Route path="/women" element={<Women />} />
@@ -43,6 +86,7 @@ export default function AppRoutes() {
           </Route>
         </Route>
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

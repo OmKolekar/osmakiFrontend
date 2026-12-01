@@ -34,6 +34,13 @@ function setCachedProducts(data) {
   }
 }
 
+export function getCachedProductSummary(productId) {
+  if (!productId) return null;
+  const list = getCachedProducts();
+  if (!Array.isArray(list)) return null;
+  return list.find((p) => String(p.id) === String(productId)) || null;
+}
+
 function filterProducts(data, genderFilter, onlyTrending, onlyBestSeller) {
   if (!Array.isArray(data)) return [];
   let filtered = data;

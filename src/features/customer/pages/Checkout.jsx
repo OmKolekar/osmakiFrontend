@@ -401,9 +401,117 @@ export default function Checkout() {
               </div>
             )}
 
-            {/* Section 1: Address Manager */}
+            {/* Section 1: Cart Items Review */}
             <section className="checkout-section">
-              <h2 className="section-title">1. Delivery Address</h2>
+              <div className="checkout-section-header-row">
+                <h2 className="section-title" style={{ margin: 0 }}>1. Review Cart Items</h2>
+                {cartItems.length > 0 && (
+                  <span className="checkout-items-count-badge">
+                    {cartItems.length} {cartItems.length === 1 ? "product" : "products"}
+                  </span>
+                )}
+              </div>
+
+              {cartItems.length === 0 ? (
+                <div className="checkout-empty-cart-msg">
+                  <p>Your shopping cart is currently empty.</p>
+                  <Link to="/" className="continue-shopping-link">
+                    Explore Products →
+                  </Link>
+                </div>
+              ) : (
+                <div className="checkout-items-preview">
+                  {cartItems.map((item) => {
+                    const oosInfo = (summary.outOfStockItems || []).find(
+                      (oos) => oos.variantId === item.id
+                    );
+                    const isOutOfStock = Boolean(oosInfo);
+
+                    return (
+                    <div key={item.id} className={`checkout-preview-item ${isOutOfStock ? "out-of-stock" : ""}`}>
+                      <img src={item.image} alt={item.name} className="preview-item-img" />
+                      <div className="preview-item-info">
+                        <div className="preview-item-title-row">
+                          <h4 className="preview-item-name">{item.name}</h4>
+                          {isOutOfStock && (
+                            <span className="preview-item-oos-badge">
+                              {oosInfo.availableStock > 0
+                                ? `Only ${oosInfo.availableStock} left`
+                                : "Out of Stock"}
+                            </span>
+                          )}
+                        </div>
+                        <p className="preview-item-variant">
+                          {item.selectedSize && <span>Size: <strong>{item.selectedSize}</strong></span>}
+                          {item.selectedColor && <span>Color: <strong>{item.selectedColor}</strong></span>}
+                        </p>
+                        {isOutOfStock && (
+                          <p className="preview-item-oos-msg">
+                            {oosInfo.availableStock > 0
+                              ? `Only ${oosInfo.availableStock} available — reduce quantity or remove to include in this order.`
+                              : "Currently out of stock — excluded from order total."}
+                          </p>
+                        )}
+                        
+                        <div className="preview-item-controls">
+                          {/* Minus/Plus Quantity Stepper */}
+                          <div className="preview-qty-stepper">
+                            <button
+                              type="button"
+                              className="checkout-qty-btn"
+                              onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
+                              title="Decrease quantity or remove"
+                              aria-label="Decrease quantity"
+                            >
+                              −
+                            </button>
+                            <span className="checkout-qty-val">{item.quantity}</span>
+                            <button
+                              type="button"
+                              className="checkout-qty-btn"
+                              onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
+                              disabled={isOutOfStock}
+                              title={isOutOfStock ? "Item is out of stock" : "Increase quantity"}
+                              aria-label="Increase quantity"
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          {/* Dedicated - Remove Button to immediately remove/unselect product */}
+                          <button
+                            type="button"
+                            className="checkout-remove-item-btn"
+                            onClick={() => handleRemoveItem(item.id)}
+                            title="Remove from buying"
+                          >
+                            <span className="remove-minus-icon">−</span> Remove
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="preview-item-pricing">
+                        <span className={`preview-item-price ${isOutOfStock ? "excluded" : ""}`}>
+                          ₹{item.price * item.quantity}
+                        </span>
+                        {isOutOfStock ? (
+                          <span className="preview-item-excluded-label">Excluded</span>
+                        ) : (
+                          item.quantity > 1 && (
+                            <span className="preview-item-unit-price">₹{item.price} each</span>
+                          )
+                        )}
+                      </div>
+                    </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Address Manager */}
+            <section className="checkout-section">
+              <h2 className="section-title">2. Delivery Address</h2>
 
               {!showAddressForm ? (
                 <div className="address-selector-block">
@@ -532,14 +640,9 @@ export default function Checkout() {
               )}
             </section>
 
-            {/* Section 2: Payment Method */}
+            {/* Section 3: Payment Method */}
             <section className="checkout-section">
-              <div className="checkout-section-header-row" style={{ marginBottom: "16px" }}>
-                <h2 className="section-title" style={{ margin: 0 }}>2. Payment Method</h2>
-                <span style={{ fontSize: "11px", fontWeight: 700, letterSpacing: "0.06em", color: "#16a34a", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "3px 10px", borderRadius: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                  <span>🔒</span> 256-BIT SSL ENCRYPTED
-                </span>
-              </div>
+              <h2 className="section-title">3. Payment Method</h2>
               <div className="payment-options-grid" style={{ display: "grid", gridTemplateColumns: "1fr", gap: "12px" }}>
                 <div className="payment-option-card selected" style={{ cursor: "default", border: "1.5px solid #111" }}>
                   <div className="payment-radio" style={{ width: "18px", height: "18px", borderRadius: "50%", border: "5px solid #111", background: "#fff", display: "inline-block", flexShrink: 0, marginTop: "2px" }} />
@@ -551,114 +654,6 @@ export default function Checkout() {
                   </div>
                 </div>
               </div>
-            </section>
-
-            {/* Section 3: Cart Items Review */}
-            <section className="checkout-section">
-              <div className="checkout-section-header-row">
-                <h2 className="section-title" style={{ margin: 0 }}>3. Review Cart Items</h2>
-                {cartItems.length > 0 && (
-                  <span className="checkout-items-count-badge">
-                    {cartItems.length} {cartItems.length === 1 ? "product" : "products"}
-                  </span>
-                )}
-              </div>
-
-              {cartItems.length === 0 ? (
-                <div className="checkout-empty-cart-msg">
-                  <p>Your shopping cart is currently empty.</p>
-                  <Link to="/" className="continue-shopping-link">
-                    Explore Products →
-                  </Link>
-                </div>
-              ) : (
-                <div className="checkout-items-preview">
-                  {cartItems.map((item) => {
-                    const oosInfo = (summary.outOfStockItems || []).find(
-                      (oos) => oos.variantId === item.id
-                    );
-                    const isOutOfStock = Boolean(oosInfo);
-
-                    return (
-                    <div key={item.id} className={`checkout-preview-item ${isOutOfStock ? "out-of-stock" : ""}`}>
-                      <img src={item.image} alt={item.name} className="preview-item-img" />
-                      <div className="preview-item-info">
-                        <div className="preview-item-title-row">
-                          <h4 className="preview-item-name">{item.name}</h4>
-                          {isOutOfStock && (
-                            <span className="preview-item-oos-badge">
-                              {oosInfo.availableStock > 0
-                                ? `Only ${oosInfo.availableStock} left`
-                                : "Out of Stock"}
-                            </span>
-                          )}
-                        </div>
-                        <p className="preview-item-variant">
-                          {item.selectedSize && <span>Size: <strong>{item.selectedSize}</strong></span>}
-                          {item.selectedColor && <span>Color: <strong>{item.selectedColor}</strong></span>}
-                        </p>
-                        {isOutOfStock && (
-                          <p className="preview-item-oos-msg">
-                            {oosInfo.availableStock > 0
-                              ? `Only ${oosInfo.availableStock} available — reduce quantity or remove to include in this order.`
-                              : "Currently out of stock — excluded from order total."}
-                          </p>
-                        )}
-                        
-                        <div className="preview-item-controls">
-                          {/* Minus/Plus Quantity Stepper */}
-                          <div className="preview-qty-stepper">
-                            <button
-                              type="button"
-                              className="checkout-qty-btn"
-                              onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
-                              title="Decrease quantity or remove"
-                              aria-label="Decrease quantity"
-                            >
-                              −
-                            </button>
-                            <span className="checkout-qty-val">{item.quantity}</span>
-                            <button
-                              type="button"
-                              className="checkout-qty-btn"
-                              onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
-                              disabled={isOutOfStock}
-                              title={isOutOfStock ? "Item is out of stock" : "Increase quantity"}
-                              aria-label="Increase quantity"
-                            >
-                              +
-                            </button>
-                          </div>
-
-                          {/* Dedicated - Remove Button to immediately remove/unselect product */}
-                          <button
-                            type="button"
-                            className="checkout-remove-item-btn"
-                            onClick={() => handleRemoveItem(item.id)}
-                            title="Remove from buying"
-                          >
-                            <span className="remove-minus-icon">−</span> Remove
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="preview-item-pricing">
-                        <span className={`preview-item-price ${isOutOfStock ? "excluded" : ""}`}>
-                          ₹{item.price * item.quantity}
-                        </span>
-                        {isOutOfStock ? (
-                          <span className="preview-item-excluded-label">Excluded</span>
-                        ) : (
-                          item.quantity > 1 && (
-                            <span className="preview-item-unit-price">₹{item.price} each</span>
-                          )
-                        )}
-                      </div>
-                    </div>
-                    );
-                  })}
-                </div>
-              )}
             </section>
           </div>
 
