@@ -3,10 +3,12 @@
    Inspired by Stitch design layout, adapted to OSMAKI's Luxury White theme.
    ========================================================================== */
 
+.product-detail-page,
 .product-detail-page.luxury-white-theme {
   background-color: #ffffff;
   color: #111111;
   min-height: 100vh;
+  padding-top: 88px;
   display: flex;
   flex-direction: column;
 }
