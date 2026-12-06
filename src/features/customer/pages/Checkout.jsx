@@ -668,7 +668,7 @@ export default function Checkout() {
                   <div className="coupon-input-group">
                     <input
                       type="text"
-                      placeholder="Enter Coupon (e.g. WELCOME10)"
+                      placeholder="Enter Promo / Partner Code"
                       value={couponCode}
                       onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                       className="coupon-field"

@@ -6,3 +6,4 @@ export { default as EditProduct } from "./pages/EditProduct";
 export { default as InventoryLogs } from "./pages/InventoryLogs";
 export { default as SectionManager } from "./pages/SectionManager";
 export { default as OrderManager } from "./pages/OrderManager";
+export { default as CouponManager } from "./pages/CouponManager";

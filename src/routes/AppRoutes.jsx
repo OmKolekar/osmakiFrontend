@@ -28,6 +28,7 @@ const EditProduct = lazy(() => import("../features/admin/pages/EditProduct"));
 const InventoryLogs = lazy(() => import("../features/admin/pages/InventoryLogs"));
 const SectionManager = lazy(() => import("../features/admin/pages/SectionManager"));
 const OrderManager = lazy(() => import("../features/admin/pages/OrderManager"));
+const CouponManager = lazy(() => import("../features/admin/pages/CouponManager"));
 
 function RouteFallback() {
   return (
@@ -83,6 +84,7 @@ export default function AppRoutes() {
             <Route path="logs" element={<InventoryLogs />} />
             <Route path="sections" element={<SectionManager />} />
             <Route path="orders" element={<OrderManager />} />
+            <Route path="coupons" element={<CouponManager />} />
           </Route>
         </Route>
       </Routes>
