@@ -15,7 +15,7 @@ export default function RefundPolicy() {
 
       <main className="static-page-content">
         <p style={{ fontStyle: "italic", color: "#666", marginBottom: "30px", fontFamily: "Inter, sans-serif" }}>
-          Last Updated: May 28, 2026
+          Last Updated: December 6, 2026
         </p>
 
         <section className="static-page-section">
@@ -26,9 +26,9 @@ export default function RefundPolicy() {
         </section>
 
         <section className="static-page-section">
-          <h2>Returns Within 30 Days</h2>
+          <h2>Returns Within 5 Days</h2>
           <p>
-            We accept returns on clothing items within <strong>30 days</strong> of the delivery date. To be eligible for a full refund back to the original method of payment, garments must meet the following criteria:
+            We accept returns on clothing items strictly within <strong>5 days</strong> from the date of purchase/delivery. If more than <strong>5 days</strong> have passed since your purchase, unfortunately we cannot accept a return or issue a refund. To be eligible for a return within the 5-day window, garments must meet the following criteria:
           </p>
           <ul>
             <li>Items must be in their original, unworn, unwashed, and undamaged condition.</li>
@@ -43,19 +43,19 @@ export default function RefundPolicy() {
         <section className="static-page-section">
           <h2>How to Initiate a Return</h2>
           <p>
-            To start your return process, please follow these steps:
+            To start your return process within 5 days, please follow these steps:
           </p>
           <ol>
-            <li>Contact our customer concierge team at <strong>concierge@osmaki.com</strong> with your order number and the name of the garment you wish to return.</li>
-            <li>Once approved, we will email you a pre-paid return shipping label and instructions on where to send your package.</li>
-            <li>Pack the item securely (preferably in its original packaging) and drop it off at the designated carrier location.</li>
+            <li>Contact our customer support team at <strong>osmakiofficial@gmail.com</strong> with your order number and the name of the garment you wish to return.</li>
+            <li>Once approved, we will email you return pickup instructions or a return shipping label.</li>
+            <li>Pack the item securely in its original packaging with all tags intact for pickup or drop-off.</li>
           </ol>
         </section>
 
         <section className="static-page-section">
           <h2>Damaged or Defective Garments</h2>
           <p>
-            If you receive a garment that is damaged, defective, or incorrect, please notify us within <strong>48 hours</strong> of delivery at <strong>concierge@osmaki.com</strong>. Please include photos of the damaged seams or defects so we can expedite a free replacement or store credit.
+            If you receive a garment that is damaged, defective, or incorrect, please notify us within <strong>48 hours</strong> of delivery at <strong>osmakiofficial@gmail.com</strong>. Please include photos of the damaged seams or defects so we can expedite a free replacement or refund.
           </p>
         </section>
 

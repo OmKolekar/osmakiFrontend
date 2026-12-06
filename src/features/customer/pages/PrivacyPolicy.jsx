@@ -71,7 +71,7 @@ export default function PrivacyPolicy() {
         <section className="static-page-section">
           <h2>5. Your Rights</h2>
           <p>
-            Depending on your location, you may have rights regarding your personal information, including the right to access, correct, delete, or limit the use of your data. If you wish to exercise any of these rights, please reach out to us at <strong>privacy@osmaki.com</strong>.
+            Depending on your location, you may have rights regarding your personal information, including the right to access, correct, delete, or limit the use of your data. If you wish to exercise any of these rights, please reach out to us at <strong>osmakiofficial@gmail.com</strong>.
           </p>
         </section>
 

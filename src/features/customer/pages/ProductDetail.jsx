@@ -362,7 +362,7 @@ export default function ProductDetail() {
                 <div className="price-sub-meta">
                   <span>INCLUSIVE OF ALL TAXES AND DUTIES</span>
                   <span>•</span>
-                  <span>COMPLIMENTARY AIR DISPATCH + 7-DAY RETURNS</span>
+                  <span>COMPLIMENTARY AIR DISPATCH + 5-DAY RETURNS</span>
                 </div>
               </div>
 
@@ -542,7 +542,7 @@ export default function ProductDetail() {
                 </div>
                 <div className="trust-card">
                   <span className="trust-icon">🔄</span>
-                  <span className="trust-title">7-DAY EXCHANGES</span>
+                  <span className="trust-title">5-DAY EXCHANGES</span>
                   <span className="trust-sub">Doorstep Reverse Pickup</span>
                 </div>
                 <div className="trust-card">
