@@ -422,8 +422,15 @@ export default function OrderManager() {
                         })}
                       </td>
                       <td>
-                        <strong>{address.recipientName || order.user?.name || "Guest"}</strong>
-                        <div style={{ fontSize: "11px", color: "#888" }}>{order.user?.email || "No Email"}</div>
+                        <strong>{address.recipientName || order.user?.name || order.guestName || "Guest"}</strong>
+                        {!order.userId && (
+                          <span style={{ marginLeft: "6px", fontSize: "10px", fontWeight: 700, padding: "1px 6px", borderRadius: "999px", background: "#f4f4f5", color: "#52525b" }}>
+                            Guest
+                          </span>
+                        )}
+                        <div style={{ fontSize: "11px", color: "#888" }}>
+                          {order.user?.email || order.guestEmail || address.email || "No Email"}
+                        </div>
                       </td>
                       <td style={{ textAlign: "center" }}>
                         {order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0}
@@ -485,7 +492,12 @@ export default function OrderManager() {
                       <p style={{ margin: "0 0 4px 0" }}>{address.streetAddress}</p>
                       <p style={{ margin: "0 0 4px 0" }}>{address.city}, {address.state} - {address.postalCode}</p>
                       <p style={{ margin: "0 0 6px 0" }}>{address.country}</p>
-                      <p style={{ margin: "0", fontSize: "12px", color: "#666" }}>Phone: {address.phone}</p>
+                      <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "#666" }}>Phone: {address.phone || selectedOrder.guestPhone}</p>
+                      {(selectedOrder.user?.email || selectedOrder.guestEmail || address.email) && (
+                        <p style={{ margin: "0", fontSize: "12px", color: "#666" }}>
+                          Email: {selectedOrder.user?.email || selectedOrder.guestEmail || address.email}
+                        </p>
+                      )}
                     </div>
                   );
                 })()}

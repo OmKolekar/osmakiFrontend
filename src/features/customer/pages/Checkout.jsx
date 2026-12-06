@@ -11,6 +11,18 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/checkout.css";
 
+const DEFAULT_ADDRESS = {
+  recipientName: "",
+  phone: "",
+  email: "",
+  streetAddress: "",
+  city: "Kolhapur",
+  state: "Maharashtra",
+  postalCode: "",
+  country: "India",
+  isDefault: false,
+};
+
 export default function Checkout() {
   const { user } = useAuth();
   const { cartItems, cartTotal, refreshCart, removeFromCart, updateQuantity } = useCart();
@@ -34,20 +46,17 @@ export default function Checkout() {
       const saved = sessionStorage.getItem("osmaki_guest_address");
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.recipientName) return parsed;
+        if (parsed && parsed.recipientName) {
+          return {
+            ...DEFAULT_ADDRESS,
+            ...parsed,
+            city: parsed.city || DEFAULT_ADDRESS.city,
+            state: parsed.state || DEFAULT_ADDRESS.state,
+          };
+        }
       }
     } catch {}
-    return {
-      recipientName: "",
-      phone: "",
-      email: "",
-      streetAddress: "",
-      city: "",
-      state: "",
-      postalCode: "",
-      country: "India",
-      isDefault: false,
-    };
+    return { ...DEFAULT_ADDRESS };
   });
 
   // Checkout Options
@@ -221,17 +230,7 @@ export default function Checkout() {
       setAddresses((prev) => [added.address, ...prev]);
       setSelectedAddressId(added.address.id);
       setShowAddressForm(false);
-      setNewAddress({
-        recipientName: "",
-        phone: "",
-        email: "",
-        streetAddress: "",
-        city: "",
-        state: "",
-        postalCode: "",
-        country: "India",
-        isDefault: false,
-      });
+      setNewAddress({ ...DEFAULT_ADDRESS });
     } catch (err) {
       setError(err.message || "Failed to add address");
     }
