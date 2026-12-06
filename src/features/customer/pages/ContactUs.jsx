@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import { isValidEmail } from "../../../utils/validators";
 import "../styles/staticPages.css";
 
 export default function ContactUs() {
@@ -10,10 +11,12 @@ export default function ContactUs() {
     subject: "",
     message: "",
   });
+  const [formError, setFormError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    setFormError("");
     setFormData((prev) => ({
       ...prev,
       [name]: value,
@@ -22,13 +25,28 @@ export default function ContactUs() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (formData.name && formData.email && formData.message) {
-      setSubmitted(true);
-      // Reset form after a brief simulation
-      setTimeout(() => {
-        setFormData({ name: "", email: "", subject: "", message: "" });
-      }, 500);
+    const cleanName = formData.name.trim();
+    const cleanEmail = formData.email.trim();
+    const cleanMessage = formData.message.trim();
+
+    if (cleanName.length < 2 || !/^[A-Za-z][A-Za-z\s.'-]*$/.test(cleanName)) {
+      setFormError("Please enter a valid full name (letters only, min 2 characters).");
+      return;
     }
+    if (!isValidEmail(cleanEmail)) {
+      setFormError("Please enter a valid email address.");
+      return;
+    }
+    if (cleanMessage.length < 10) {
+      setFormError("Please enter a message of at least 10 characters.");
+      return;
+    }
+
+    setFormError("");
+    setSubmitted(true);
+    setTimeout(() => {
+      setFormData({ name: "", email: "", subject: "", message: "" });
+    }, 500);
   };
 
   return (
@@ -138,6 +156,12 @@ export default function ContactUs() {
                   required
                 ></textarea>
               </div>
+
+              {formError && (
+                <div style={{ color: "#dc2626", backgroundColor: "#fef2f2", border: "1px solid #fecaca", padding: "10px 14px", borderRadius: "6px", fontSize: "13px", marginBottom: "12px" }}>
+                  {formError}
+                </div>
+              )}
 
               <button type="submit" className="submit-button">
                 Send Inquiry

@@ -1,11 +1,18 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import SignupModal from "./SignupModal";
 import { FiEye, FiEyeOff } from "react-icons/fi";
+import { isValidEmail } from "../../../utils/validators";
 
 export default function LoginForm() {
-  const [email, setEmail] = useState("");
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const initialEmail = searchParams.get("email") || "";
+  const initialPhone = searchParams.get("phone") || "";
+  const redirectPath = searchParams.get("redirect") || location.state?.from || "/";
+
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -17,18 +24,23 @@ export default function LoginForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError("Please fill in all fields");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      setError("Please enter a valid email address");
+      return;
+    }
+    if (!password) {
+      setError("Please enter your password");
       return;
     }
     setLoading(true);
     setError("");
     try {
-      const userObj = await login(email, password);
+      const userObj = await login(cleanEmail, password);
       if (userObj && userObj.role === "admin") {
         navigate("/admin/dashboard");
       } else {
-        navigate("/");
+        navigate(redirectPath);
       }
     } catch (err) {
       setError(err.message || "Invalid email or password");
@@ -88,7 +100,13 @@ export default function LoginForm() {
         </span>
       </div>
 
-      <SignupModal isOpen={isSignUpOpen} onClose={() => setIsSignUpOpen(false)} />
+      <SignupModal
+        isOpen={isSignUpOpen}
+        onClose={() => setIsSignUpOpen(false)}
+        initialEmail={initialEmail}
+        initialPhone={initialPhone}
+        redirectPath={redirectPath}
+      />
     </div>
   );
 }

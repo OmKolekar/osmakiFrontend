@@ -449,7 +449,14 @@ export default function ProductDetail() {
                   <button
                     type="button"
                     className="stepper-btn"
-                    onClick={() => setQuantity(quantity + 1)}
+                    onClick={() => {
+                      const maxStock = activeVariant?.stock;
+                      if (typeof maxStock === "number" && maxStock > 0 && quantity >= maxStock) {
+                        showToast(`Only ${maxStock} available in stock`);
+                        return;
+                      }
+                      setQuantity(quantity + 1);
+                    }}
                     aria-label="Increase quantity"
                   >
                     +

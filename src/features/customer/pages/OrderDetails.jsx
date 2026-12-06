@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { orderApi } from "../api/orderApi";
 import { shippingApi } from "../api/shippingApi";
@@ -11,11 +11,14 @@ export default function OrderDetails() {
   const { orderId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [showGuestLoginPopup, setShowGuestLoginPopup] = useState(false);
+  const [guestInfo, setGuestInfo] = useState(null);
 
   // Live Shiprocket Tracking State
   const [showTrackingModal, setShowTrackingModal] = useState(false);
@@ -36,12 +39,42 @@ export default function OrderDetails() {
   };
 
   useEffect(() => {
-    if (!user) {
-      navigate("/login");
+    if (user) {
+      fetchOrderDetails();
       return;
     }
-    fetchOrderDetails();
+
+    try {
+      const raw = sessionStorage.getItem("osmaki_last_guest_order");
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && saved.orderId === orderId) {
+        setGuestInfo(saved);
+        fetchGuestOrderDetails(saved);
+        if (location.state?.justPaidGuest || location.search.includes("guest=1")) {
+          setShowGuestLoginPopup(true);
+        }
+        return;
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    navigate("/login");
   }, [orderId, user]);
+
+  const fetchGuestOrderDetails = async (saved) => {
+    setLoading(true);
+    try {
+      const details = await orderApi.getGuestOrderDetails(orderId, saved.guestToken, saved.phone);
+      setOrder(details);
+      setError("");
+    } catch (err) {
+      console.error("Failed to load guest order details:", err);
+      setError(err.message || "Failed to load order information");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const fetchOrderDetails = async () => {
     setLoading(true);
@@ -450,6 +483,90 @@ export default function OrderDetails() {
                 style={{ padding: "8px 18px", backgroundColor: "#000", color: "#fff", borderRadius: "4px", border: "none", cursor: "pointer", fontSize: "13px" }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGuestLoginPopup && !user && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(0,0,0,0.55)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 1000,
+            padding: "16px",
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: "#fff",
+              borderRadius: "14px",
+              maxWidth: "440px",
+              width: "100%",
+              padding: "28px",
+              boxShadow: "0 20px 50px rgba(0,0,0,0.2)",
+              textAlign: "left",
+            }}
+          >
+            <div style={{ fontSize: "12px", fontWeight: 700, letterSpacing: "0.08em", color: "#16a34a", textTransform: "uppercase", marginBottom: "6px" }}>
+              Payment Successful
+            </div>
+            <h3 style={{ margin: "0 0 10px 0", fontFamily: "'Playfair Display', serif", fontSize: "24px", color: "#111" }}>
+              Log in to Track Your Order
+            </h3>
+            <p style={{ margin: "0 0 18px 0", fontSize: "14px", color: "#52525b", lineHeight: 1.55 }}>
+              Sign in or create an account with your email and mobile number to see live order status, download invoices, and view any previous orders.
+            </p>
+            {(guestInfo?.email || guestInfo?.phone) && (
+              <div style={{ background: "#f9f8f6", border: "1px solid #e5e5e5", borderRadius: "8px", padding: "10px 14px", fontSize: "13px", color: "#27272a", marginBottom: "18px" }}>
+                {guestInfo.email && <div>Email: <strong>{guestInfo.email}</strong></div>}
+                {guestInfo.phone && <div>Mobile: <strong>{guestInfo.phone}</strong></div>}
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const params = new URLSearchParams({ redirect: "/orders" });
+                  if (guestInfo?.email) params.set("email", guestInfo.email);
+                  if (guestInfo?.phone) params.set("phone", guestInfo.phone);
+                  navigate(`/login?${params.toString()}`);
+                }}
+                style={{
+                  width: "100%",
+                  padding: "12px 16px",
+                  backgroundColor: "#111111",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "8px",
+                  fontSize: "14px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Log in / Sign up to View Orders
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGuestLoginPopup(false)}
+                style={{
+                  width: "100%",
+                  padding: "10px 16px",
+                  backgroundColor: "#f4f4f5",
+                  color: "#111111",
+                  border: "1px solid #e4e4e7",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Continue Viewing Receipt
               </button>
             </div>
           </div>

@@ -4,8 +4,24 @@ export const orderApi = {
   getCheckoutSummary: (userId, addressId, couponCode, shippingMethod) =>
     apiClient.post("/api/orders/checkout-summary", { userId, addressId, couponCode, shippingMethod }),
 
+  getGuestCheckoutSummary: (items, couponCode) =>
+    apiClient.post("/api/orders/guest/checkout-summary", { items, couponCode }),
+
   createOrder: (userId, addressId, couponCode, shippingMethod, paymentMethod = "online") =>
     apiClient.post("/api/orders/create", { userId, addressId, couponCode, shippingMethod, paymentMethod }),
+
+  createGuestOrder: (items, address, couponCode, shippingMethod = "standard") =>
+    apiClient.post("/api/orders/guest/create", { items, address, couponCode, shippingMethod }),
+
+  getGuestOrderDetails: (orderId, guestToken, phone) => {
+    const params = new URLSearchParams();
+    if (guestToken) params.set("guestToken", guestToken);
+    if (phone) params.set("phone", phone);
+    return apiClient.get(`/api/orders/guest/${orderId}?${params.toString()}`);
+  },
+
+  claimGuestOrders: (guestToken) =>
+    apiClient.post("/api/orders/claim-guest", { guestToken }),
 
   getUserOrders: (userId) =>
     apiClient.get(`/api/orders/user?userId=${userId}`),

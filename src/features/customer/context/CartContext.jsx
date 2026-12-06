@@ -143,7 +143,7 @@ export function CartProvider({ children }) {
     }
   };
 
-  const refreshCart = async () => {
+  const refreshCart = async (purchasedIds = null) => {
     if (user) {
       try {
         const items = await cartService.getCart(user.id);
@@ -153,6 +153,9 @@ export function CartProvider({ children }) {
       } catch (err) {
         console.error("Failed to refresh backend cart:", err);
       }
+    } else if (Array.isArray(purchasedIds) && purchasedIds.length > 0) {
+      const idSet = new Set(purchasedIds);
+      setCartItems((prev) => prev.filter((item) => !idSet.has(item.id)));
     }
     return cartItems;
   };

@@ -6,6 +6,7 @@ import { orderApi } from "../api/orderApi";
 import { paymentApi } from "../api/paymentApi";
 import { couponApi } from "../api/couponApi";
 import { shippingApi } from "../api/shippingApi";
+import { validateAddress, validateAddressField, validateAddressMap } from "../../../utils/validators";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/checkout.css";
@@ -15,33 +16,38 @@ export default function Checkout() {
   const { cartItems, cartTotal, refreshCart, removeFromCart, updateQuantity } = useCart();
   const navigate = useNavigate();
 
-  // Redirect if not logged in
-  useEffect(() => {
-    if (!user) {
-      navigate("/login", { state: { from: "/checkout" } });
-    }
-  }, [user, navigate]);
-
-  // Redirect if cart is empty
-  useEffect(() => {
-    if (cartItems.length === 0 && !loadingOrder) {
-      // Allow them to stay if they just placed an order, otherwise redirect
-    }
-  }, [cartItems]);
-
   // Address State
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState("");
   const [showAddressForm, setShowAddressForm] = useState(false);
-  const [newAddress, setNewAddress] = useState({
-    recipientName: "",
-    phone: "",
-    streetAddress: "",
-    city: "",
-    state: "",
-    postalCode: "",
-    country: "India",
-    isDefault: false,
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [guestAddressSaved, setGuestAddressSaved] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("osmaki_guest_address");
+      return Boolean(saved && JSON.parse(saved)?.recipientName);
+    } catch {
+      return false;
+    }
+  });
+  const [newAddress, setNewAddress] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem("osmaki_guest_address");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.recipientName) return parsed;
+      }
+    } catch {}
+    return {
+      recipientName: "",
+      phone: "",
+      email: "",
+      streetAddress: "",
+      city: "",
+      state: "",
+      postalCode: "",
+      country: "India",
+      isDefault: false,
+    };
   });
 
   // Checkout Options
@@ -80,11 +86,11 @@ export default function Checkout() {
     }
   }, [user]);
 
-  // Re-calculate Summary when options change
+  // Re-calculate Summary when options change (works for both logged-in & guest users)
   useEffect(() => {
-    if (user && cartItems.length > 0) {
+    if (cartItems.length > 0) {
       calculateSummary();
-    } else if (cartItems.length === 0) {
+    } else {
       setSummary({
         items: [],
         outOfStockItems: [],
@@ -96,7 +102,7 @@ export default function Checkout() {
         finalAmount: 0,
       });
     }
-  }, [selectedAddressId, shippingMethod, appliedCoupon, cartItems]);
+  }, [user, selectedAddressId, shippingMethod, appliedCoupon, cartItems]);
 
   const handleRemoveItem = async (itemId) => {
     try {
@@ -140,12 +146,17 @@ export default function Checkout() {
   const calculateSummary = async () => {
     setLoadingSummary(true);
     try {
-      const summaryData = await orderApi.getCheckoutSummary(
-        user.id,
-        selectedAddressId || null,
-        appliedCoupon ? appliedCoupon.code : null,
-        shippingMethod
-      );
+      const summaryData = user
+        ? await orderApi.getCheckoutSummary(
+            user.id,
+            selectedAddressId || null,
+            appliedCoupon ? appliedCoupon.code : null,
+            shippingMethod
+          )
+        : await orderApi.getGuestCheckoutSummary(
+            cartItems.map((i) => ({ variantId: i.id, quantity: i.quantity })),
+            appliedCoupon ? appliedCoupon.code : null
+          );
       setSummary(summaryData);
       setError("");
     } catch (err) {
@@ -156,13 +167,56 @@ export default function Checkout() {
     }
   };
 
+  const handleAddressFieldChange = (field, rawValue, requireEmail = false) => {
+    let value = rawValue;
+    if (field === "phone" || field === "postalCode") {
+      value = rawValue.replace(/\D/g, "");
+    }
+    setNewAddress((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      const msg = validateAddressField(field, value, { requireEmail });
+      setFieldErrors((prev) => ({ ...prev, [field]: msg }));
+    }
+  };
+
+  const handleAddressFieldBlur = (field, requireEmail = false) => {
+    const msg = validateAddressField(field, newAddress[field], { requireEmail });
+    setFieldErrors((prev) => ({ ...prev, [field]: msg }));
+  };
+
+  const handleGuestAddressSave = (e) => {
+    e.preventDefault();
+    const { error: valErr, errors, cleaned } = validateAddressMap(newAddress, { requireEmail: true });
+    if (valErr) {
+      setFieldErrors(errors);
+      setError(valErr);
+      return;
+    }
+    setFieldErrors({});
+    setError("");
+    setNewAddress(cleaned);
+    try {
+      sessionStorage.setItem("osmaki_guest_address", JSON.stringify(cleaned));
+    } catch {}
+    setGuestAddressSaved(true);
+  };
+
   // Address Submit Handler
   const handleAddressSubmit = async (e) => {
     e.preventDefault();
+    const { error: valErr, errors, cleaned } = validateAddressMap(newAddress, { requireEmail: false });
+    if (valErr) {
+      setFieldErrors(errors);
+      setError(valErr);
+      return;
+    }
+
     try {
+      setFieldErrors({});
+      setError("");
       const added = await orderApi.addAddress({
         userId: user.id,
-        ...newAddress,
+        ...cleaned,
       });
       setAddresses((prev) => [added.address, ...prev]);
       setSelectedAddressId(added.address.id);
@@ -170,6 +224,7 @@ export default function Checkout() {
       setNewAddress({
         recipientName: "",
         phone: "",
+        email: "",
         streetAddress: "",
         city: "",
         state: "",
@@ -184,11 +239,15 @@ export default function Checkout() {
 
   // Coupon Handlers
   const handleApplyCoupon = async () => {
-    if (!couponCode.trim()) return;
+    const code = couponCode.trim();
+    if (!code) {
+      setCouponError("Please enter a promo code");
+      return;
+    }
     setCouponLoading(true);
     setCouponError("");
     try {
-      const validation = await couponApi.validateCoupon(couponCode, summary.subtotal);
+      const validation = await couponApi.validateCoupon(code, summary.subtotal);
       setAppliedCoupon({
         code: validation.code,
         discount: validation.discount,
@@ -224,31 +283,59 @@ export default function Checkout() {
 
   // Place Order Action
   const handlePlaceOrder = async () => {
-    if (!selectedAddressId) {
+    if (user && !selectedAddressId) {
       setError("Please select or add a shipping address");
       return;
     }
+
+    let guestCleanedAddress = null;
+    if (!user) {
+      const { error: valErr, errors, cleaned } = validateAddressMap(newAddress, { requireEmail: true });
+      if (valErr) {
+        setFieldErrors(errors);
+        setError(valErr);
+        return;
+      }
+      setFieldErrors({});
+      guestCleanedAddress = cleaned;
+      if (!guestAddressSaved) {
+        setNewAddress(cleaned);
+        setGuestAddressSaved(true);
+        try {
+          sessionStorage.setItem("osmaki_guest_address", JSON.stringify(cleaned));
+        } catch {}
+      }
+    }
+
     setLoadingOrder(true);
     setError("");
 
     try {
-      // 1. Create Pending Order for Online Payment (Razorpay / Mock)
-      const placement = await orderApi.createOrder(
-        user.id,
-        selectedAddressId,
-        appliedCoupon ? appliedCoupon.code : null,
-        shippingMethod,
-        "online"
-      );
+      // 1. Create Pending Order for Online Payment (Logged-in or Guest)
+      const placement = user
+        ? await orderApi.createOrder(
+            user.id,
+            selectedAddressId,
+            appliedCoupon ? appliedCoupon.code : null,
+            shippingMethod,
+            "online"
+          )
+        : await orderApi.createGuestOrder(
+            cartItems.map((i) => ({ variantId: i.id, quantity: i.quantity })),
+            guestCleanedAddress,
+            appliedCoupon ? appliedCoupon.code : null,
+            shippingMethod
+          );
 
-      const { orderId } = placement;
+      const { orderId, guestToken, guestPhone, guestEmail } = placement;
+      const purchasedIds = (summary.items || []).map((i) => i.variantId);
 
       // 2. Create Payment Request
       const gatewayResponse = await paymentApi.createPaymentRequest(orderId);
 
       if (gatewayResponse.isMock) {
         // Trigger Test Gateway Modal
-        setSimulatorDetails(gatewayResponse);
+        setSimulatorDetails({ ...gatewayResponse, guestToken, guestPhone, guestEmail, purchasedIds });
         setShowSimulator(true);
       } else {
         // Trigger Real Razorpay Gateway
@@ -275,8 +362,21 @@ export default function Checkout() {
               });
 
               if (verification.success) {
-                await refreshCart();
-                navigate(`/order/${orderId}`, { state: { animate: true } });
+                if (!user && guestToken) {
+                  sessionStorage.setItem(
+                    "osmaki_last_guest_order",
+                    JSON.stringify({
+                      orderId,
+                      guestToken,
+                      phone: guestPhone || newAddress.phone,
+                      email: guestEmail || newAddress.email,
+                    })
+                  );
+                }
+                await refreshCart(purchasedIds);
+                navigate(user ? `/order/${orderId}` : `/order/${orderId}?guest=1`, {
+                  state: { animate: true, justPaidGuest: !user },
+                });
               }
             } catch (err) {
               setError(err.message || "Payment verification failed");
@@ -284,9 +384,9 @@ export default function Checkout() {
             }
           },
           prefill: {
-            name: user.name,
-            email: user.email,
-            contact: user.phone || "",
+            name: user ? user.name : newAddress.recipientName,
+            email: user ? user.email : newAddress.email,
+            contact: user ? (user.phone || "") : newAddress.phone,
           },
           theme: {
             color: "#111111",
@@ -333,8 +433,21 @@ export default function Checkout() {
 
       const verification = await paymentApi.verifyPayment(mockPayload);
       if (verification.success) {
-        await refreshCart();
-        navigate(`/order/${appOrderId}`, { state: { justPlaced: true } });
+        if (!user && simulatorDetails.guestToken) {
+          sessionStorage.setItem(
+            "osmaki_last_guest_order",
+            JSON.stringify({
+              orderId: appOrderId,
+              guestToken: simulatorDetails.guestToken,
+              phone: simulatorDetails.guestPhone || newAddress.phone,
+              email: simulatorDetails.guestEmail || newAddress.email,
+            })
+          );
+        }
+        await refreshCart(simulatorDetails.purchasedIds);
+        navigate(user ? `/order/${appOrderId}` : `/order/${appOrderId}?guest=1`, {
+          state: { justPlaced: true, justPaidGuest: !user },
+        });
       }
     } catch (err) {
       setError(err.message || "Simulated payment verification failed");
@@ -509,11 +622,143 @@ export default function Checkout() {
               )}
             </section>
 
-            {/* Section 2: Address Manager */}
+            {/* Section 2: Address Manager (Saved addresses for logged-in, inline form for guest) */}
             <section className="checkout-section">
-              <h2 className="section-title">2. Delivery Address</h2>
+              <div className="checkout-section-header-row" style={{ marginBottom: "18px" }}>
+                <h2 className="section-title" style={{ margin: 0, borderBottom: "none", paddingBottom: 0 }}>2. Delivery Address</h2>
+                {!user && (
+                  <Link to="/login" state={{ from: "/checkout" }} style={{ fontSize: "12px", fontWeight: 600, color: "#111", textDecoration: "underline" }}>
+                    Have an account? Sign in
+                  </Link>
+                )}
+              </div>
 
-              {!showAddressForm ? (
+              {!user ? (
+                guestAddressSaved ? (
+                  <div className="address-selector-block">
+                    <div className="address-card-label selected" style={{ cursor: "default", justifyContent: "space-between", alignItems: "flex-start" }}>
+                      <div className="address-card-content">
+                        <div className="address-card-header">
+                          <span className="recipient-name">{newAddress.recipientName}</span>
+                          <span className="default-pill">Saved</span>
+                        </div>
+                        <p className="address-detail">{newAddress.streetAddress}</p>
+                        <p className="address-detail">
+                          {newAddress.city}, {newAddress.state} - <strong>{newAddress.postalCode}</strong>
+                        </p>
+                        <p className="address-phone">
+                          Phone: {newAddress.phone} {newAddress.email ? `· ${newAddress.email}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setGuestAddressSaved(false)}
+                        style={{
+                          padding: "6px 12px",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          border: "1px solid #d4d4d8",
+                          borderRadius: "6px",
+                          background: "#ffffff",
+                          color: "#111111",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <form onSubmit={handleGuestAddressSave} noValidate className="address-form-grid">
+                    <div className="form-row span-2">
+                      <input
+                        type="text"
+                        placeholder="Recipient Full Name *"
+                        value={newAddress.recipientName}
+                        onChange={(e) => handleAddressFieldChange("recipientName", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("recipientName", true)}
+                        className={`checkout-input ${fieldErrors.recipientName ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.recipientName && <span className="field-error-msg">{fieldErrors.recipientName}</span>}
+                    </div>
+                    <div className="form-row">
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="Mobile Number (10 digits) *"
+                        value={newAddress.phone}
+                        onChange={(e) => handleAddressFieldChange("phone", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("phone", true)}
+                        className={`checkout-input ${fieldErrors.phone ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.phone && <span className="field-error-msg">{fieldErrors.phone}</span>}
+                    </div>
+                    <div className="form-row">
+                      <input
+                        type="email"
+                        placeholder="Email Address (for receipt & tracking) *"
+                        value={newAddress.email}
+                        onChange={(e) => handleAddressFieldChange("email", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("email", true)}
+                        className={`checkout-input ${fieldErrors.email ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.email && <span className="field-error-msg">{fieldErrors.email}</span>}
+                    </div>
+                    <div className="form-row">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        placeholder="Postal / PIN Code *"
+                        value={newAddress.postalCode}
+                        onChange={(e) => handleAddressFieldChange("postalCode", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("postalCode", true)}
+                        className={`checkout-input ${fieldErrors.postalCode ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.postalCode && <span className="field-error-msg">{fieldErrors.postalCode}</span>}
+                    </div>
+                    <div className="form-row">
+                      <input
+                        type="text"
+                        placeholder="City *"
+                        value={newAddress.city}
+                        onChange={(e) => handleAddressFieldChange("city", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("city", true)}
+                        className={`checkout-input ${fieldErrors.city ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.city && <span className="field-error-msg">{fieldErrors.city}</span>}
+                    </div>
+                    <div className="form-row span-2">
+                      <input
+                        type="text"
+                        placeholder="Street Address, Apartment, Suite *"
+                        value={newAddress.streetAddress}
+                        onChange={(e) => handleAddressFieldChange("streetAddress", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("streetAddress", true)}
+                        className={`checkout-input ${fieldErrors.streetAddress ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.streetAddress && <span className="field-error-msg">{fieldErrors.streetAddress}</span>}
+                    </div>
+                    <div className="form-row span-2">
+                      <input
+                        type="text"
+                        placeholder="State *"
+                        value={newAddress.state}
+                        onChange={(e) => handleAddressFieldChange("state", e.target.value, true)}
+                        onBlur={() => handleAddressFieldBlur("state", true)}
+                        className={`checkout-input ${fieldErrors.state ? "input-error" : ""}`}
+                      />
+                      {fieldErrors.state && <span className="field-error-msg">{fieldErrors.state}</span>}
+                    </div>
+                    <div className="form-actions span-2">
+                      <button type="submit" className="save-address-btn">
+                        Save Delivery Address
+                      </button>
+                    </div>
+                  </form>
+                )
+              ) : !showAddressForm ? (
                 <div className="address-selector-block">
                   {addresses.map((addr) => (
                     <label
@@ -551,66 +796,76 @@ export default function Checkout() {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={handleAddressSubmit} className="address-form-grid">
+                <form onSubmit={handleAddressSubmit} noValidate className="address-form-grid">
                   <div className="form-row span-2">
                     <input
                       type="text"
                       placeholder="Recipient Full Name"
-                      required
                       value={newAddress.recipientName}
-                      onChange={(e) => setNewAddress({ ...newAddress, recipientName: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("recipientName", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("recipientName")}
+                      className={`checkout-input ${fieldErrors.recipientName ? "input-error" : ""}`}
                     />
+                    {fieldErrors.recipientName && <span className="field-error-msg">{fieldErrors.recipientName}</span>}
                   </div>
                   <div className="form-row">
                     <input
                       type="tel"
-                      placeholder="Phone Number"
-                      required
+                      inputMode="numeric"
+                      maxLength={10}
+                      placeholder="Phone Number (10 digits)"
                       value={newAddress.phone}
-                      onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("phone", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("phone")}
+                      className={`checkout-input ${fieldErrors.phone ? "input-error" : ""}`}
                     />
+                    {fieldErrors.phone && <span className="field-error-msg">{fieldErrors.phone}</span>}
                   </div>
                   <div className="form-row">
                     <input
                       type="text"
+                      inputMode="numeric"
+                      maxLength={6}
                       placeholder="Postal / ZIP Code"
-                      required
                       value={newAddress.postalCode}
-                      onChange={(e) => setNewAddress({ ...newAddress, postalCode: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("postalCode", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("postalCode")}
+                      className={`checkout-input ${fieldErrors.postalCode ? "input-error" : ""}`}
                     />
+                    {fieldErrors.postalCode && <span className="field-error-msg">{fieldErrors.postalCode}</span>}
                   </div>
                   <div className="form-row span-2">
                     <input
                       type="text"
                       placeholder="Street Address, Apartment, Suite"
-                      required
                       value={newAddress.streetAddress}
-                      onChange={(e) => setNewAddress({ ...newAddress, streetAddress: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("streetAddress", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("streetAddress")}
+                      className={`checkout-input ${fieldErrors.streetAddress ? "input-error" : ""}`}
                     />
+                    {fieldErrors.streetAddress && <span className="field-error-msg">{fieldErrors.streetAddress}</span>}
                   </div>
                   <div className="form-row">
                     <input
                       type="text"
                       placeholder="City"
-                      required
                       value={newAddress.city}
-                      onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("city", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("city")}
+                      className={`checkout-input ${fieldErrors.city ? "input-error" : ""}`}
                     />
+                    {fieldErrors.city && <span className="field-error-msg">{fieldErrors.city}</span>}
                   </div>
                   <div className="form-row">
                     <input
                       type="text"
                       placeholder="State"
-                      required
                       value={newAddress.state}
-                      onChange={(e) => setNewAddress({ ...newAddress, state: e.target.value })}
-                      className="checkout-input"
+                      onChange={(e) => handleAddressFieldChange("state", e.target.value)}
+                      onBlur={() => handleAddressFieldBlur("state")}
+                      className={`checkout-input ${fieldErrors.state ? "input-error" : ""}`}
                     />
+                    {fieldErrors.state && <span className="field-error-msg">{fieldErrors.state}</span>}
                   </div>
                   <div className="form-row span-2 default-checkbox-row">
                     <label className="checkbox-container">
@@ -730,7 +985,7 @@ export default function Checkout() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={loadingOrder || loadingSummary || showAddressForm || (summary.items?.length ?? 0) === 0}
+                disabled={loadingOrder || loadingSummary || (Boolean(user) && showAddressForm) || (summary.items?.length ?? 0) === 0}
                 className="place-order-cta"
               >
                 {loadingOrder

@@ -95,7 +95,13 @@ export default function Cart() {
                       <span className="qty-val">{item.quantity}</span>
                       <button
                         className="qty-btn"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        onClick={() => {
+                          const maxStock = item.variant?.stock ?? item.stock;
+                          if (typeof maxStock === "number" && maxStock > 0 && item.quantity >= maxStock) {
+                            return;
+                          }
+                          updateQuantity(item.id, item.quantity + 1);
+                        }}
                       >
                         +
                       </button>

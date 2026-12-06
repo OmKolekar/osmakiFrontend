@@ -2,16 +2,21 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import "../../styles/footer.css";
 import { FaInstagram } from "react-icons/fa";
+import { isValidEmail } from "../../../../utils/validators";
 
 export default function Footer() {
   const [email, setEmail] = useState("");
+  const [subscribeMsg, setSubscribeMsg] = useState("");
 
   const handleSubscribe = (e) => {
     e.preventDefault();
-    if (email.trim()) {
-      alert(`Thank you for subscribing, ${email}!`);
-      setEmail("");
+    const cleanEmail = email.trim();
+    if (!isValidEmail(cleanEmail)) {
+      setSubscribeMsg("Please enter a valid email address.");
+      return;
     }
+    setSubscribeMsg(`Thank you for subscribing, ${cleanEmail}!`);
+    setEmail("");
   };
 
   return (
@@ -94,6 +99,11 @@ export default function Footer() {
                 Join
               </button>
             </div>
+            {subscribeMsg && (
+              <p style={{ marginTop: "8px", fontSize: "12px", color: subscribeMsg.startsWith("Please") ? "#f87171" : "#a3e635" }}>
+                {subscribeMsg}
+              </p>
+            )}
           </form>
         </div>
       </div>

@@ -255,6 +255,25 @@
   box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.05);
 }
 
+.checkout-input.input-error {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.checkout-input.input-error:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.field-error-msg {
+  display: block;
+  margin-top: 5px;
+  font-family: "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #dc2626;
+}
+
 .default-checkbox-row {
   display: flex;
   align-items: center;

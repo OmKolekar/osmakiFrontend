@@ -3,6 +3,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import ProductCard from "../components/products/ProductCard";
 import { useProducts } from "../hooks/useProducts";
+import { isValidEmail } from "../../../utils/validators";
 import "../styles/home.css";
 import "../styles/product.css";
 
@@ -20,10 +21,13 @@ export default function Home() {
 
   const handleAllocationSubmit = (e) => {
     e.preventDefault();
-    if (allocationEmail.trim()) {
-      setAllocationStatus("✓ Allocation registered. Priority access will be dispatched to your inbox.");
-      setAllocationEmail("");
+    const cleanEmail = allocationEmail.trim();
+    if (!isValidEmail(cleanEmail)) {
+      setAllocationStatus("Please enter a valid email address.");
+      return;
     }
+    setAllocationStatus("✓ Allocation registered. Priority access will be dispatched to your inbox.");
+    setAllocationEmail("");
   };
 
   return (

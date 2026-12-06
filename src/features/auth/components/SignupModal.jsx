@@ -3,16 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { authApi } from "../../../api/auth";
 import { FiEye, FiEyeOff } from "react-icons/fi";
+import { isValidEmail, isValidOtp, isValidIndianPhone, normalizeIndianPhone } from "../../../utils/validators";
 import "../styles/signupModal.css";
 
-export default function SignupModal({ isOpen, onClose }) {
+export default function SignupModal({ isOpen, onClose, initialEmail = "", initialPhone = "", redirectPath = "/" }) {
   const [stage, setStage] = useState("email"); // "email", "otp", "register", "success"
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(initialPhone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [transitioning, setTransitioning] = useState(false);
@@ -34,14 +35,16 @@ export default function SignupModal({ isOpen, onClose }) {
     e.preventDefault();
     if (transitioning) return;
     if (stage !== "email") return;
-    if (!email) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
       setError("Please enter a valid email address");
       return;
     }
+    setEmail(cleanEmail);
     setLoading(true);
     setError("");
     try {
-      await authApi.sendOtp(email);
+      await authApi.sendOtp(cleanEmail);
       changeStage("otp");
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
@@ -54,14 +57,14 @@ export default function SignupModal({ isOpen, onClose }) {
     e.preventDefault();
     if (transitioning) return;
     if (stage !== "otp") return;
-    if (!otp) {
-      setError("Please enter the verification code");
+    if (!isValidOtp(otp)) {
+      setError("Please enter the 6-digit numeric verification code");
       return;
     }
     setLoading(true);
     setError("");
     try {
-      await authApi.verifyOtp(email, otp);
+      await authApi.verifyOtp(email, otp.trim());
       changeStage("register");
     } catch (err) {
       setError(err.message || "Invalid code. Please try again.");
@@ -74,24 +77,36 @@ export default function SignupModal({ isOpen, onClose }) {
     e.preventDefault();
     if (transitioning) return;
     if (stage !== "register") return;
-    if (!name || !password || !phone) {
-      setError("Name, password, and phone number are required");
+    const cleanName = name.trim();
+    const cleanPhone = normalizeIndianPhone(phone);
+
+    if (cleanName.length < 2) {
+      setError("Please enter your full name (at least 2 characters)");
       return;
     }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long");
+      return;
+    }
+    if (!isValidIndianPhone(cleanPhone)) {
+      setError("Please enter a valid 10-digit Indian mobile number");
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
-      const user = await authApi.register({ name, email, password, phone });
+      const user = await authApi.register({ name: cleanName, email, password, phone: cleanPhone });
       
       // Auto login the registered user
-      signUpLogin(user);
+      await signUpLogin(user);
       
       changeStage("success");
       
-      // Auto-close and redirect to home after 1.5 seconds
+      // Auto-close and redirect after 1.5 seconds
       setTimeout(() => {
         handleClose();
-        navigate("/");
+        navigate(redirectPath || "/");
       }, 1500);
     } catch (err) {
       setError(err.message || "Registration failed. Please try again.");
@@ -170,9 +185,10 @@ export default function SignupModal({ isOpen, onClose }) {
               <div className="input-group animate-slide-down">
                 <input
                   type="text"
+                  inputMode="numeric"
                   placeholder="Enter 6-digit OTP"
                   value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                   className="modal-input text-center"
                   maxLength={6}
                   required
@@ -223,8 +239,9 @@ export default function SignupModal({ isOpen, onClose }) {
                 <div className="modal-password-wrapper">
                   <input
                     type={showPassword ? "text" : "password"}
-                    placeholder="Set password"
+                    placeholder="Set password (min 6 characters)"
                     value={password}
+                    minLength={6}
                     onChange={(e) => setPassword(e.target.value)}
                     className="modal-input"
                     required
@@ -246,9 +263,11 @@ export default function SignupModal({ isOpen, onClose }) {
               <div className="input-group animate-slide-down">
                 <input
                   type="tel"
-                  placeholder="Phone number"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="Mobile number (10 digits)"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
                   className="modal-input"
                   required
                   disabled={loading}

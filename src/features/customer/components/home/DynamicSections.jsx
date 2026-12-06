@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { usePageSections } from "../../hooks/usePageSections";
 import Hero from "./Hero";
 import HeroSlider from "../shared/HeroSlider";
+import { isValidEmail } from "../../../../utils/validators";
 import "../../styles/dynamicSections.css";
 
 export default function DynamicSections() {
@@ -20,7 +21,11 @@ export default function DynamicSections() {
 
   const handleSubscribe = (e) => {
     e.preventDefault();
-    if (!subscribedEmail) return;
+    const cleanEmail = subscribedEmail.trim();
+    if (!isValidEmail(cleanEmail)) {
+      setSubscribedMessage("Please enter a valid email address.");
+      return;
+    }
     setSubscribedMessage("Thank you for subscribing! Keep an eye on your inbox.");
     setSubscribedEmail("");
   };
